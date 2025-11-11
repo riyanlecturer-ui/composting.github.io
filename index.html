@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Composting Process Monitor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #f5f7fa;
+            color: #333;
+            padding: 20px;
+            line-height: 1.6;
+        }
+
+        header {
+            background: linear-gradient(135deg, #2e7d32, #4caf50);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            margin-bottom: 5px;
+        }
+
+        .subtitle {
+            font-size: 1rem;
+            opacity: 0.9;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            grid-template-rows: repeat(2, auto);
+            gap: 25px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 15px rgba(0,0,0,0.12);
+        }
+
+        .card-title {
+            font-size: 1.3rem;
+            margin-bottom: 20px;
+            color: #2e7d32;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .icon {
+            width: 28px;
+            height: 28px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Gauge Styles */
+        .gauge-container {
+            position: relative;
+            width: 100%;
+            height: 280px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .gauge {
+            position: relative;
+            width: 240px;
+            height: 120px;
+            overflow: hidden;
+        }
+
+        .gauge-body {
+            width: 240px;
+            height: 240px;
+            background: #e9ecef;
+            border-radius: 50%;
+            position: relative;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.1);
+        }
+
+        .gauge-fill {
+            position: absolute;
+            width: 240px;
+            height: 240px;
+            border-radius: 50%;
+            clip-path: polygon(0 0, 100% 0, 100% 50%, 0 50%);
+            transform: rotate(180deg);
+            transition: all 1.5s ease;
+        }
+
+        .temperature-gauge .gauge-fill {
+            background: conic-gradient(
+                from 180deg,
+                #2196f3 0deg,
+                #4caf50 60deg,
+                #ffeb3b 120deg,
+                #ff9800 180deg,
+                #f44336 240deg,
+                #e9ecef 240deg
+            );
+        }
+
+        .humidity-gauge .gauge-fill {
+            background: conic-gradient(
+                from 180deg,
+                #f44336 0deg,
+                #ff9800 60deg,
+                #ffeb3b 120deg,
+                #4caf50 180deg,
+                #2196f3 240deg,
+                #e9ecef 240deg
+            );
+        }
+
+        .gauge-center {
+            position: absolute;
+            width: 200px;
+            height: 200px;
+            background: white;
+            border-radius: 50%;
+            top: 20px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        .gauge-value {
+            font-size: 2.5rem;
+            font-weight: bold;
+        }
+
+        .gauge-unit {
+            font-size: 1rem;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .gauge-labels {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 15px;
+            top: 70px;
+        }
+
+        .gauge-label {
+            font-size: 0.8rem;
+            color: #666;
+        }
+
+        .gauge-status {
+            margin-top: 15px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 500;
+            text-align: center;
+        }
+
+        .status-optimal {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .status-warning {
+            background-color: #fff8e1;
+            color: #f57f17;
+        }
+
+        .status-danger {
+            background-color: #ffebee;
+            color: #c62828;
+        }
+
+        /* Table Styles */
+        .table-container {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        th {
+            background-color: #f5f5f5;
+            font-weight: 600;
+            color: #2e7d32;
+        }
+
+        tr:hover {
+            background-color: #f9f9f9;
+        }
+
+        .trend {
+            display: inline-flex;
+            align-items: center;
+            margin-left: 5px;
+        }
+
+        .trend-up {
+            color: #f44336;
+        }
+
+        .trend-down {
+            color: #2196f3;
+        }
+
+        .trend-stable {
+            color: #4caf50;
+        }
+
+        .chart-bar {
+            height: 8px;
+            background: linear-gradient(to right, #e8f5e9, #4caf50);
+            border-radius: 4px;
+            margin-top: 5px;
+            position: relative;
+        }
+
+        .chart-fill {
+            height: 100%;
+            background: #4caf50;
+            border-radius: 4px;
+            transition: width 1s ease;
+        }
+
+        .humidity-chart .chart-fill {
+            background: #2196f3;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 968px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Status Indicator */
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+
+        .status-good {
+            background-color: #4caf50;
+        }
+
+        .status-warning {
+            background-color: #ff9800;
+        }
+
+        .status-bad {
+            background-color: #f44336;
+        }
+
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(76, 175, 80, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(76, 175, 80, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(76, 175, 80, 0);
+            }
+        }
+
+        .last-updated {
+            font-size: 0.85rem;
+            color: #666;
+            margin-top: 10px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Composting Process Monitor</h1>
+        <div class="subtitle">Real-time monitoring of temperature and humidity for optimal composting conditions</div>
+    </header>
+
+    <main class="dashboard">
+        <!-- Temperature Gauge -->
+        <section class="card">
+            <h2 class="card-title">
+                <span class="icon">🌡️</span>
+                Temperature Monitor
+            </h2>
+            <div class="gauge-container temperature-gauge">
+                <div class="gauge">
+                    <div class="gauge-body">
+                        <div class="gauge-fill" id="tempGaugeFill"></div>
+                        <div class="gauge-center">
+                            <div class="gauge-value" id="tempValue">55</div>
+                            <div class="gauge-unit">°C</div>
+                        </div>
+                    </div>
+                    <div class="gauge-labels">
+                        <span class="gauge-label">0°</span>
+                        <span class="gauge-label">30°</span>
+                        <span class="gauge-label">60°</span>
+                        <span class="gauge-label">90°</span>
+                    </div>
+                </div>
+                <div class="gauge-status status-optimal" id="tempStatus">
+                    <span class="status-indicator status-good"></span>
+                    Optimal Range
+                </div>
+            </div>
+            <div class="last-updated">Last updated: <span id="tempTime">2 minutes ago</span></div>
+        </section>
+
+        <!-- Humidity Gauge -->
+        <section class="card">
+            <h2 class="card-title">
+                <span class="icon">💧</span>
+                Humidity Monitor
+            </h2>
+            <div class="gauge-container humidity-gauge">
+                <div class="gauge">
+                    <div class="gauge-body">
+                        <div class="gauge-fill" id="humGaugeFill"></div>
+                        <div class="gauge-center">
+                            <div class="gauge-value" id="humValue">65</div>
+                            <div class="gauge-unit">%</div>
+                        </div>
+                    </div>
+                    <div class="gauge-labels">
+                        <span class="gauge-label">0%</span>
+                        <span class="gauge-label">25%</span>
+                        <span class="gauge-label">50%</span>
+                        <span class="gauge-label">75%</span>
+                    </div>
+                </div>
+                <div class="gauge-status status-optimal" id="humStatus">
+                    <span class="status-indicator status-good"></span>
+                    Optimal Range
+                </div>
+            </div>
+            <div class="last-updated">Last updated: <span id="humTime">1 minute ago</span></div>
+        </section>
+
+        <!-- Temperature Table -->
+        <section class="card">
+            <h2 class="card-title">
+                <span class="icon">📊</span>
+                7-Day Temperature History
+            </h2>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Avg Temp</th>
+                            <th>Range</th>
+                            <th>Trend</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tempTableBody">
+                        <!-- Table rows will be generated by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Humidity Table -->
+        <section class="card">
+            <h2 class="card-title">
+                <span class="icon">📈</span>
+                7-Day Humidity History
+            </h2>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Avg Humidity</th>
+                            <th>Range</th>
+                            <th>Trend</th>
+                        </tr>
+                    </thead>
+                    <tbody id="humTableBody">
+                        <!-- Table rows will be generated by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Generate data for the tables
+        function generateTemperatureData() {
+            const data = [];
+            const today = new Date();
+            
+            for (let i = 6; i >= 0; i--) {
+                const date = new Date(today);
+                date.setDate(date.getDate() - i);
+                
+                const avgTemp = 50 + Math.random() * 20;
+                const minTemp = avgTemp - (Math.random() * 5);
+                const maxTemp = avgTemp + (Math.random() * 5);
+                
+                data.push({
+                    date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+                    avg: avgTemp.toFixed(1),
+                    min: minTemp.toFixed(1),
+                    max: maxTemp.toFixed(1),
+                    trend: i > 0 ? (Math.random() > 0.5 ? 'up' : Math.random() > 0.5 ? 'down' : 'stable') : 'stable'
+                });
+            }
+            
+            return data;
+        }
+
+        function generateHumidityData() {
+            const data = [];
+            const today = new Date();
+            
+            for (let i = 6; i >= 0; i--) {
+                const date = new Date(today);
+                date.setDate(date.getDate() - i);
+                
+                const avgHum = 50 + Math.random() * 30;
+                const minHum = avgHum - (Math.random() * 10);
+                const maxHum = avgHum + (Math.random() * 10);
+                
+                data.push({
+                    date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+                    avg: avgHum.toFixed(1),
+                    min: minHum.toFixed(1),
+                    max: maxHum.toFixed(1),
+                    trend: i > 0 ? (Math.random() > 0.5 ? 'up' : Math.random() > 0.5 ? 'down' : 'stable') : 'stable'
+                });
+            }
+            
+            return data;
+        }
+
+        function populateTemperatureTable() {
+            const tableBody = document.getElementById('tempTableBody');
+            const data = generateTemperatureData();
+            
+            tableBody.innerHTML = data.map((day, index) => {
+                let trendIcon = '';
+                let trendClass = '';
+                
+                if (day.trend === 'up') {
+                    trendIcon = '↑';
+                    trendClass = 'trend-up';
+                } else if (day.trend === 'down') {
+                    trendIcon = '↓';
+                    trendClass = 'trend-down';
+                } else {
+                    trendIcon = '→';
+                    trendClass = 'trend-stable';
+                }
+                
+                const barWidth = (parseFloat(day.avg) / 90) * 100;
+                
+                return `
+                    <tr>
+                        <td>${day.date}</td>
+                        <td>
+                            ${day.avg}°C
+                            <div class="chart-bar">
+                                <div class="chart-fill" style="width: ${barWidth}%"></div>
+                            </div>
+                        </td>
+                        <td>${day.min}°C - ${day.max}°C</td>
+                        <td><span class="trend ${trendClass}">${trendIcon}</span></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function populateHumidityTable() {
+            const tableBody = document.getElementById('humTableBody');
+            const data = generateHumidityData();
+            
+            tableBody.innerHTML = data.map((day, index) => {
+                let trendIcon = '';
+                let trendClass = '';
+                
+                if (day.trend === 'up') {
+                    trendIcon = '↑';
+                    trendClass = 'trend-up';
+                } else if (day.trend === 'down') {
+                    trendIcon = '↓';
+                    trendClass = 'trend-down';
+                } else {
+                    trendIcon = '→';
+                    trendClass = 'trend-stable';
+                }
+                
+                const barWidth = (parseFloat(day.avg) / 100) * 100;
+                
+                return `
+                    <tr>
+                        <td>${day.date}</td>
+                        <td>
+                            ${day.avg}%
+                            <div class="chart-bar humidity-chart">
+                                <div class="chart-fill" style="width: ${barWidth}%"></div>
+                            </div>
+                        </td>
+                        <td>${day.min}% - ${day.max}%</td>
+                        <td><span class="trend ${trendClass}">${trendIcon}</span></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function updateGauges() {
+            // Temperature gauge
+            const tempValue = 50 + Math.random() * 20;
+            document.getElementById('tempValue').textContent = tempValue.toFixed(1);
+            
+            // Calculate rotation for temperature gauge (0-90°C range)
+            const tempRotation = 180 + (tempValue / 90) * 180;
+            document.getElementById('tempGaugeFill').style.transform = `rotate(${tempRotation}deg)`;
+            
+            // Update temperature status
+            const tempStatus = document.getElementById('tempStatus');
+            if (tempValue >= 40 && tempValue <= 65) {
+                tempStatus.className = 'gauge-status status-optimal';
+                tempStatus.innerHTML = '<span class="status-indicator status-good"></span>Optimal Range';
+            } else if (tempValue >= 30 && tempValue <= 75) {
+                tempStatus.className = 'gauge-status status-warning';
+                tempStatus.innerHTML = '<span class="status-indicator status-warning"></span>Acceptable Range';
+            } else {
+                tempStatus.className = 'gauge-status status-danger';
+                tempStatus.innerHTML = '<span class="status-indicator status-bad"></span>Outside Optimal Range';
+            }
+            
+            // Humidity gauge
+            const humValue = 50 + Math.random() * 30;
+            document.getElementById('humValue').textContent = humValue.toFixed(1);
+            
+            // Calculate rotation for humidity gauge (0-100% range)
+            const humRotation = 180 + (humValue / 100) * 180;
+            document.getElementById('humGaugeFill').style.transform = `rotate(${humRotation}deg)`;
+            
+            // Update humidity status
+            const humStatus = document.getElementById('humStatus');
+            if (humValue >= 50 && humValue <= 70) {
+                humStatus.className = 'gauge-status status-optimal';
+                humStatus.innerHTML = '<span class="status-indicator status-good"></span>Optimal Range';
+            } else if (humValue >= 40 && humValue <= 80) {
+                humStatus.className = 'gauge-status status-warning';
+                humStatus.innerHTML = '<span class="status-indicator status-warning"></span>Acceptable Range';
+            } else {
+                humStatus.className = 'gauge-status status-danger';
+                humStatus.innerHTML = '<span class="status-indicator status-bad"></span>Outside Optimal Range';
+            }
+            
+            // Update last updated times
+            document.getElementById('tempTime').textContent = 'Just now';
+            document.getElementById('humTime').textContent = 'Just now';
+        }
+
+        // Initialize the page
+        document.addEventListener('DOMContentLoaded', function() {
+            populateTemperatureTable();
+            populateHumidityTable();
+            updateGauges();
+            
+            // Update gauges every 30 seconds to simulate real-time data
+            setInterval(updateGauges, 30000);
+            
+            // Update last updated times
+            let minutes = 0;
+            setInterval(() => {
+                minutes++;
+                document.getElementById('tempTime').textContent = minutes === 1 ? '1 minute ago' : `${minutes} minutes ago`;
+                document.getElementById('humTime').textContent = minutes === 1 ? '1 minute ago' : `${minutes} minutes ago`;
+            }, 60000);
+        });
+    </script>
+</body>
+</html>
